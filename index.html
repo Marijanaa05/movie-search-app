@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="sr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Movie Search – React</title>
+
+  <!-- React i ReactDOM sa CDN-a -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.development.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.development.js"></script>
+  <!-- Babel — prevodi JSX u obični JS u browseru -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: system-ui, sans-serif;
+      background: #f5f5f0;
+      color: #1a1a18;
+      min-height: 100vh;
+      padding: 2rem 1rem;
+    }
+    .container { max-width: 860px; margin: 0 auto; }
+
+    /* HEADER */
+    .header {
+      padding-bottom: 1rem;
+      border-bottom: 1px solid #ddddd5;
+      margin-bottom: 1.5rem;
+    }
+    .header-title { font-size: 22px; font-weight: 500; display: flex; align-items: center; gap: 8px; }
+    .header-sub { font-size: 14px; color: #666660; margin-top: 4px; }
+
+    /* CONTROLS */
+    .controls { display: flex; gap: 10px; margin-bottom: 1rem; flex-wrap: wrap; }
+    .search-wrap { flex: 1; min-width: 180px; position: relative; }
+    .search-wrap svg { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: #999; pointer-events: none; }
+    input[type="text"] {
+      width: 100%; padding: 8px 12px 8px 34px;
+      border: 1px solid #ddddd5; border-radius: 8px;
+      font-size: 14px; background: #fff; color: #1a1a18; outline: none;
+    }
+    input[type="text"]:focus { border-color: #aaa; }
+    select {
+      padding: 8px 12px; border: 1px solid #ddddd5; border-radius: 8px;
+      font-size: 14px; background: #fff; color: #1a1a18; outline: none;
+      cursor: pointer; min-width: 140px;
+    }
+    select:focus { border-color: #aaa; }
+
+    /* STATS */
+    .stats-bar { font-size: 13px; color: #666660; margin-bottom: 1rem; }
+    .stats-bar span { font-weight: 500; color: #1a1a18; }
+
+    /* GRID */
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; }
+
+    /* CARD */
+    .card {
+      background: #fff; border: 1px solid #ddddd5; border-radius: 12px;
+      overflow: hidden; cursor: pointer;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    .card:hover { border-color: #bbb; box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
+    .poster { width: 100%; height: 120px; display: flex; align-items: center; justify-content: center; font-size: 40px; }
+    .card-body { padding: 10px 12px 12px; }
+    .card-title { font-size: 14px; font-weight: 500; margin-bottom: 4px; line-height: 1.3; }
+    .card-meta { font-size: 12px; color: #666660; display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
+    .dot { width: 3px; height: 3px; background: #aaa; border-radius: 50%; }
+    .genre-badge { display: inline-block; font-size: 11px; font-weight: 500; padding: 2px 8px; border-radius: 6px; margin-bottom: 6px; }
+    .stars { font-size: 13px; color: #E9A030; letter-spacing: 1px; }
+
+    /* EMPTY */
+    .empty { grid-column: 1 / -1; text-align: center; padding: 3rem 1rem; color: #888; }
+    .empty-icon { font-size: 32px; margin-bottom: 8px; }
+    .empty strong { display: block; font-size: 15px; font-weight: 500; color: #444; margin-bottom: 4px; }
+
+    /* DETAIL PANEL */
+    .detail-panel {
+      background: #ebebe5; border: 1px solid #ddddd5; border-radius: 12px;
+      padding: 1.25rem; margin-bottom: 1.5rem; position: relative;
+    }
+    .close-btn {
+      position: absolute; top: 12px; right: 12px;
+      background: #fff; border: 1px solid #ddddd5; border-radius: 8px;
+      cursor: pointer; padding: 4px 10px; font-size: 13px; color: #555;
+    }
+    .close-btn:hover { background: #f0f0ea; }
+    .detail-header { display: flex; align-items: flex-start; gap: 1rem; }
+    .detail-poster { font-size: 52px; flex-shrink: 0; }
+    .detail-title { font-size: 18px; font-weight: 500; margin-bottom: 4px; }
+    .detail-meta { font-size: 13px; color: #666660; margin-bottom: 6px; }
+    .detail-desc { font-size: 14px; color: #555; line-height: 1.6; margin-top: 8px; }
+  </style>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/babel">
+  const { useState, useEffect } = React;
+
+  /* ─────────────────────────────────────
+     PODACI — isti kao pre
+  ───────────────────────────────────── */
+  const movies = [
+    { id:1,  title:"Inception",                year:2010, genre:"Sci-Fi",    rating:8.8, poster:"🌀", desc:"Kradljivac koji ulazi u snove tuđih umova dobija šansu da izbriše svoju prošlost, ali mora da zasadi ideju u nečiji um." },
+    { id:2,  title:"The Godfather",            year:1972, genre:"Drama",     rating:9.2, poster:"🌹", desc:"Patrijarh mafijaške porodice prenosi vlast na svog oklevajućeg sina, koji postepeno postaje ono od čega je bežao." },
+    { id:3,  title:"Die Hard",                 year:1988, genre:"Akcija",    rating:8.2, poster:"💥", desc:"Njujorški policajac mora da spase taoce zarobljene u poslovnom tornju u Los Anđelesu tokom božićne noći." },
+    { id:4,  title:"The Dark Knight",          year:2008, genre:"Akcija",    rating:9.0, poster:"🦇", desc:"Betmen se suočava sa haotičnim kriminalcem zvanim Džoker koji namerava da uništi Gotham." },
+    { id:5,  title:"Interstellar",             year:2014, genre:"Sci-Fi",    rating:8.6, poster:"🪐", desc:"Bivši astronaut predvodi ekspediciju kroz crv rupu u potrazi za novim domom za čovečanstvo." },
+    { id:6,  title:"Parasite",                 year:2019, genre:"Triler",    rating:8.6, poster:"🪜", desc:"Siromašna porodica se infiltrira u bogati dom dok se tenzije i tajne akumuliraju do eksplozivnog finala." },
+    { id:7,  title:"Toy Story",                year:1995, genre:"Animacija", rating:8.3, poster:"🤠", desc:"Igračke koje oživljavaju kada ih niko ne gleda moraju da sarađuju nakon što novi igračak ugrozi mesto vođu." },
+    { id:8,  title:"The Grand Budapest Hotel", year:2014, genre:"Komedija",  rating:8.1, poster:"🏨", desc:"Ekcentrični hotelski portir biva uvučen u krađu, ubistvo i potragu za nasledništvom između dva svetska rata." },
+    { id:9,  title:"Pulp Fiction",             year:1994, genre:"Triler",    rating:8.9, poster:"🍔", desc:"Isprepletene priče o gangsterima, boksačem i prom datumom u Loš Anđelesu pune nasilja, humora i iznenađenja." },
+    { id:10, title:"The Lion King",            year:1994, genre:"Animacija", rating:8.5, poster:"🦁", desc:"Mladi lav Simba beži od krivice zbog očeve smrti, ali mora se vratiti da povrati prestol koji mu pripada." },
+    { id:11, title:"Goodfellas",               year:1990, genre:"Drama",     rating:8.7, poster:"🔫", desc:"Pravi životni uspon i pad mladića koji postaje punopravni mafijanac u Njujorku od 1950-ih do 1980-ih." },
+    { id:12, title:"Home Alone",               year:1990, genre:"Komedija",  rating:7.7, poster:"🏠", desc:"Osam-godišnji dečak ostaje sam u kući i mora da brani dom od dvojice provalnika uz inventivne zamke." },
+  ];
+
+  const genreColors = {
+    "Akcija":    { bg:"#E6F1FB", text:"#0C447C" },
+    "Drama":     { bg:"#EEEDFE", text:"#3C3489" },
+    "Komedija":  { bg:"#E1F5EE", text:"#085041" },
+    "Triler":    { bg:"#FAECE7", text:"#712B13" },
+    "Sci-Fi":    { bg:"#EAF3DE", text:"#27500A" },
+    "Animacija": { bg:"#FAEEDA", text:"#633806" },
+  };
+
+  function renderStars(rating) {
+    const filled = Math.round(rating / 2);
+    return Array.from({ length: 5 }, (_, i) => i < filled ? '★' : '☆').join('');
+  }
+
+  /* ─────────────────────────────────────
+     KOMPONENTA: GenreBadge
+     Prima genre kao PROP i prikazuje badge.
+     Najmanja, višekratno upotrebljiva komponenta.
+  ───────────────────────────────────── */
+  function GenreBadge({ genre }) {
+    const colors = genreColors[genre] || { bg:'#f0f0ea', text:'#444' };
+    return (
+      <span
+        className="genre-badge"
+        style={{ background: colors.bg, color: colors.text }}
+      >
+        {genre}
+      </span>
+    );
+  }
+
+  /* ─────────────────────────────────────
+     KOMPONENTA: MovieCard
+     Prima ceo movie objekat i onSelect
+     funkciju kao PROPS.
+     Kada korisnik klikne, poziva onSelect.
+  ───────────────────────────────────── */
+  function MovieCard({ movie, onSelect }) {
+    const colors = genreColors[movie.genre] || { bg:'#f0f0ea', text:'#444' };
+    return (
+      <div className="card" onClick={() => onSelect(movie)}>
+        <div className="poster" style={{ background: colors.bg }}>
+          {movie.poster}
+        </div>
+        <div className="card-body">
+          <div className="card-title">{movie.title}</div>
+          <div className="card-meta">
+            <span>{movie.year}</span>
+            <span className="dot"></span>
+            <span>{movie.rating} / 10</span>
+          </div>
+          <GenreBadge genre={movie.genre} />
+          <div className="stars">{renderStars(movie.rating)}</div>
+        </div>
+      </div>
+    );
+  }
+
+  /* ─────────────────────────────────────
+     KOMPONENTA: MovieDetail
+     Prima selectedMovie i onClose kao PROPS.
+     Prikazuje detalje odabranog filma.
+  ───────────────────────────────────── */
+  function MovieDetail({ movie, onClose }) {
+    if (!movie) return null;
+    return (
+      <div className="detail-panel">
+        <button className="close-btn" onClick={onClose}>✕ Zatvori</button>
+        <div className="detail-header">
+          <div className="detail-poster">{movie.poster}</div>
+          <div>
+            <div className="detail-title">{movie.title}</div>
+            <div className="detail-meta">{movie.year} · {movie.rating} / 10</div>
+            <GenreBadge genre={movie.genre} />
+            <div className="detail-desc">{movie.desc}</div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  /* ─────────────────────────────────────
+     KOMPONENTA: App (glavna)
+     Ovde živi sav STATE:
+       - query       → tekst u search polju
+       - genre       → odabrani žanr
+       - selected    → odabrani film za detalje
+     useEffect prati selected i menja
+     naslov browser taba.
+  ───────────────────────────────────── */
+  function App() {
+    // useState — React "pamti" ove vrednosti između re-rendera
+    const [query, setQuery]       = useState('');
+    const [genre, setGenre]       = useState('');
+    const [selected, setSelected] = useState(null);
+
+    // useEffect — pokreće se svaki put kad se `selected` promeni
+    // Menja naslov browser taba na ime filma (ili vraća na default)
+    useEffect(() => {
+      document.title = selected
+        ? selected.title + ' – Movie Search'
+        : 'Movie Search';
+    }, [selected]);
+
+    // Filtriranje — isto kao u vanilla verziji
+    const filtered = movies.filter(m => {
+      const matchSearch = !query
+        || m.title.toLowerCase().includes(query.toLowerCase())
+        || m.genre.toLowerCase().includes(query.toLowerCase());
+      const matchGenre = !genre || m.genre === genre;
+      return matchSearch && matchGenre;
+    });
+
+    return (
+      <div className="container">
+
+        {/* HEADER */}
+        <div className="header">
+          <div className="header-title">🎬 Movie Search</div>
+          <div className="header-sub">Pretražite filmove, filtrirajte po žanru</div>
+        </div>
+
+        {/* DETAIL PANEL — prikazuje se samo ako je nešto selektovano */}
+        {selected && (
+          <MovieDetail
+            movie={selected}
+            onClose={() => setSelected(null)}
+          />
+        )}
+
+        {/* CONTROLS */}
+        <div className="controls">
+          <div className="search-wrap">
+            <svg width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+              <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+            </svg>
+            <input
+              type="text"
+              placeholder="Pronađi film..."
+              value={query}
+              onChange={e => setQuery(e.target.value)}
+            />
+          </div>
+          <select value={genre} onChange={e => setGenre(e.target.value)}>
+            <option value="">Svi žanrovi</option>
+            <option value="Akcija">Akcija</option>
+            <option value="Drama">Drama</option>
+            <option value="Komedija">Komedija</option>
+            <option value="Triler">Triler</option>
+            <option value="Sci-Fi">Sci-Fi</option>
+            <option value="Animacija">Animacija</option>
+          </select>
+        </div>
+
+        {/* STATS */}
+        <div className="stats-bar">
+          Prikazano <span>{filtered.length}</span> od <span>{movies.length}</span> filmova
+        </div>
+
+        {/* GRID */}
+        <div className="grid">
+          {filtered.length === 0 ? (
+            <div className="empty">
+              <div className="empty-icon">🎭</div>
+              <strong>Nema rezultata</strong>
+              Pokušajte drugačiji pojam ili žanr
+            </div>
+          ) : (
+            filtered.map(movie => (
+              <MovieCard
+                key={movie.id}
+                movie={movie}
+                onSelect={setSelected}
+              />
+            ))
+          )}
+        </div>
+
+      </div>
+    );
+  }
+
+  // Montiranje React aplikacije na #root div
+  const root = ReactDOM.createRoot(document.getElementById('root'));
+  root.render(<App />);
+</script>
+</body>
+</html>
